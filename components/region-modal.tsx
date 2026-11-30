@@ -8,7 +8,8 @@ type TrackState =
   | { status: "loading" }
   | { status: "empty" }
   | { status: "error" }
-  | { status: "ready"; track: RandomTrack; position: number; total: number };
+  | { status: "ready"; track: RandomTrack; position: number; total: number }
+  | { status: "finished" };
 
 type TrackResponse = RandomTrack & { total: number };
 
@@ -48,6 +49,19 @@ function Artwork({ url, alt }: { url: string | null; alt: string }) {
         />
       )}
     </div>
+  );
+}
+
+// aria-disabled rather than disabled on these buttons, so they keep focus while loading
+function secondaryButtonClass(busy: boolean) {
+  return `rounded-full border border-ink px-4 py-2 font-bold text-ink ${busy ? "cursor-default opacity-60" : "cursor-pointer hover:bg-ink/8"}`;
+}
+
+function RerollError() {
+  return (
+    <p className="text-ink-muted">
+      Couldn&apos;t get another song - please try again
+    </p>
   );
 }
 
@@ -91,6 +105,8 @@ export default function RegionModal({
   const [state, setState] = useState<TrackState>({ status: "loading" });
   const [rerolling, setRerolling] = useState(false);
   const [rerollFailed, setRerollFailed] = useState(false);
+  // Once the list has been restarted, the re-roll button takes focus back from the button that was replaced
+  const [restarted, setRestarted] = useState(false);
 
   useEffect(() => {
     // Not closed on cleanup: that would fire onClose and clear the selection under StrictMode
@@ -107,14 +123,26 @@ export default function RegionModal({
     return () => controller.abort();
   }, [code]);
 
-  async function reroll() {
-    if (rerolling || state.status !== "ready") return;
+  async function showSong(position: number) {
     setRerolling(true);
     setRerollFailed(false);
-    const next = await fetchTrack(code, seed.current, state.position + 1);
+    const next = await fetchTrack(code, seed.current, position);
     if (next?.status === "ready") setState(next);
     else setRerollFailed(true);
     setRerolling(false);
+  }
+
+  function reroll() {
+    if (rerolling || state.status !== "ready") return;
+    if (state.position + 1 >= state.total) setState({ status: "finished" });
+    else showSong(state.position + 1);
+  }
+
+  function startAgain() {
+    if (rerolling) return;
+    seed.current = crypto.randomUUID();
+    setRestarted(true);
+    showSong(0);
   }
 
   return (
@@ -165,25 +193,37 @@ export default function RegionModal({
                   rel="noreferrer"
                   className="w-fit rounded-full bg-spotify px-4 py-2 font-bold text-white hover:bg-spotify-hover"
                 >
-                  Listen on Spotify<SpotifyLogo />
+                  Listen on Spotify
+                  <SpotifyLogo />
                 </a>
-                {state.position + 1 < state.total && (
-                  // aria-disabled rather than disabled, so the button keeps focus while loading
-                  <button
-                    type="button"
-                    aria-disabled={rerolling}
-                    onClick={reroll}
-                    className={`rounded-full border border-ink px-4 py-2 font-bold text-ink ${rerolling ? "cursor-default opacity-60" : "cursor-pointer hover:bg-ink/8"}`}
-                  >
-                    {rerolling ? "Finding a song…" : "Find another song"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  aria-disabled={rerolling}
+                  autoFocus={restarted}
+                  onClick={reroll}
+                  className={secondaryButtonClass(rerolling)}
+                >
+                  {rerolling ? "Finding a song…" : "Find another song"}
+                </button>
               </div>
-              {rerollFailed && (
-                <p className="text-ink-muted">
-                  Couldn&apos;t get another song - please try again
-                </p>
-              )}
+              {rerollFailed && <RerollError />}
+            </>
+          )}
+          {state.status === "finished" && (
+            <>
+              <p className="text-base">
+                You&apos;ve reached the end of the list for {name}
+              </p>
+              <button
+                type="button"
+                aria-disabled={rerolling}
+                autoFocus
+                onClick={startAgain}
+                className={`mt-4 ${secondaryButtonClass(rerolling)}`}
+              >
+                {rerolling ? "Finding a song…" : "Shuffle list and start again"}
+              </button>
+              {rerollFailed && <RerollError />}
             </>
           )}
         </div>
