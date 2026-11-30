@@ -3,12 +3,15 @@ import { cookies } from "next/headers";
 import HideOnSettings from "@/components/hide-on-settings";
 import SettingsIcon from "@/components/settings-icon";
 import SiteTitle from "@/components/site-title";
-import SpotifyName from "@/components/spotify-name";
+import SpotifyLogo from "@/components/spotify-logo";
 import { getAdmin } from "@/lib/admin";
 import { spotifyCookies } from "@/lib/spotify";
 
-const authButtonClass =
-  "cursor-pointer rounded-full bg-spotify px-[0.9rem] py-2 font-semibold text-white hover:bg-spotify-hover disabled:cursor-default disabled:opacity-60";
+const logInClass =
+  "cursor-pointer rounded-full bg-spotify px-[0.9rem] py-2 font-semibold text-white hover:bg-spotify-hover";
+
+const logOutClass =
+  "cursor-pointer rounded-full border border-ink px-[0.9rem] py-2 font-semibold text-ink hover:bg-ink/8 disabled:cursor-default disabled:opacity-60 settings:border-fg settings:text-fg settings:hover:bg-fg/8";
 
 async function SettingsLink() {
   if (!(await getAdmin())) return null;
@@ -36,14 +39,15 @@ async function AuthButton() {
         </Suspense>
       </HideOnSettings>
       <form action="/api/auth/logout" method="post">
-        <button type="submit" className={authButtonClass}>
+        <button type="submit" className={logOutClass}>
           Log out
         </button>
       </form>
     </div>
   ) : (
-    <a href="/api/auth/login" className={authButtonClass}>
-      Log in with <SpotifyName />
+    <a href="/api/auth/login" className={logInClass}>
+      Log in with Spotify
+      <SpotifyLogo />
     </a>
   );
 }

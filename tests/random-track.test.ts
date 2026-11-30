@@ -2,21 +2,34 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { getRandomTrack } from "@/lib/random-track";
 import { clearTracks, seedTracks } from "./helpers";
 
+/** Walks positions 0..count-1 for a seed and returns the song names in order. */
+async function walk(regionCode: string, seed: string, count: number) {
+  const names: string[] = [];
+  for (let position = 0; position < count; position++) {
+    const { track } = await getRandomTrack(regionCode, { seed, position });
+    names.push(track!.name);
+  }
+  return names;
+}
+
 describe("getRandomTrack", () => {
   beforeEach(clearTracks);
 
-  test("returns null for a region with no songs", async () => {
-    expect(await getRandomTrack("FRA")).toBeNull();
+  test("returns no song and a total of 0 for a region with no songs", async () => {
+    expect(await getRandomTrack("FRA")).toEqual({ track: null, total: 0 });
   });
 
   test("returns the song's details with a Spotify link", async () => {
     await seedTracks("FRA", 1);
 
     expect(await getRandomTrack("FRA")).toEqual({
-      name: "FRA song 1",
-      artists: "FRA artist 1",
-      spotifyUrl: "https://open.spotify.com/track/FRA-track-1",
-      imageUrl: null,
+      track: {
+        name: "FRA song 1",
+        artists: "FRA artist 1",
+        spotifyUrl: "https://open.spotify.com/track/FRA-track-1",
+        imageUrl: null,
+      },
+      total: 1,
     });
   });
 
@@ -25,7 +38,7 @@ describe("getRandomTrack", () => {
     await seedTracks("JPN", 5);
 
     for (let attempt = 0; attempt < 20; attempt++) {
-      const track = await getRandomTrack("JPN");
+      const { track } = await getRandomTrack("JPN");
       expect(track?.name).toMatch(/^JPN song/);
     }
   });
@@ -35,7 +48,74 @@ describe("getRandomTrack", () => {
 
     const seen = new Set<string>();
     for (let attempt = 0; attempt < 100 && seen.size < 3; attempt++) {
-      seen.add((await getRandomTrack("FRA"))!.name);
+      seen.add((await getRandomTrack("FRA")).track!.name);
+    }
+    expect(seen.size).toBe(3);
+  });
+
+  test("total counts only the region's songs, with or without a seed", async () => {
+    await seedTracks("FRA", 4);
+    await seedTracks("JPN", 7);
+
+    expect((await getRandomTrack("FRA")).total).toBe(4);
+    expect((await getRandomTrack("JPN", { seed: "abc" })).total).toBe(7);
+  });
+
+  describe("with a seed", () => {
+    test("the same seed gives the same order", async () => {
+      await seedTracks("FRA", 10);
+
+      expect(await walk("FRA", "seed-a", 10)).toEqual(
+        await walk("FRA", "seed-a", 10),
+      );
+    });
+
+    test("walking every position returns each song exactly once", async () => {
+      await seedTracks("FRA", 10);
+
+      const names = await walk("FRA", "seed-a", 10);
+
+      expect(new Set(names).size).toBe(10);
+    });
+
+    test("different seeds give different orders", async () => {
+      await seedTracks("FRA", 10);
+
+      expect(await walk("FRA", "seed-a", 10)).not.toEqual(
+        await walk("FRA", "seed-b", 10),
+      );
+    });
+
+    test("a seed without a position returns the first song of that order", async () => {
+      await seedTracks("FRA", 10);
+
+      const [first] = await walk("FRA", "seed-a", 1);
+      const { track } = await getRandomTrack("FRA", { seed: "seed-a" });
+
+      expect(track!.name).toBe(first);
+    });
+
+    test("returns no song past the end, but still reports the total", async () => {
+      await seedTracks("FRA", 3);
+
+      expect(
+        await getRandomTrack("FRA", { seed: "seed-a", position: 3 }),
+      ).toEqual({ track: null, total: 3 });
+    });
+
+    test("returns no song and a total of 0 for a region with no songs", async () => {
+      expect(
+        await getRandomTrack("FRA", { seed: "seed-a", position: 0 }),
+      ).toEqual({ track: null, total: 0 });
+    });
+  });
+
+  test("a position without a seed is ignored and gives a random song", async () => {
+    await seedTracks("FRA", 3);
+
+    const seen = new Set<string>();
+    for (let attempt = 0; attempt < 100 && seen.size < 3; attempt++) {
+      seen.add((await getRandomTrack("FRA", { position: 0 })).track!.name);
     }
     expect(seen.size).toBe(3);
   });

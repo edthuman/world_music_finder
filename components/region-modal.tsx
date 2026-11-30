@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import SpotifyLogo from "@/components/spotify-logo";
 import type { RandomTrack } from "@/lib/random-track";
 
 type TrackState =
   | { status: "loading" }
   | { status: "empty" }
   | { status: "error" }
-  | { status: "ready"; track: RandomTrack };
+  | { status: "ready"; track: RandomTrack; position: number; total: number }
+  | { status: "finished" };
+
+type TrackResponse = RandomTrack & { total: number };
 
 /** Shown in place of album artwork the song doesn't have or that fails to load. */
 function ArtworkPlaceholder() {
@@ -48,6 +52,45 @@ function Artwork({ url, alt }: { url: string | null; alt: string }) {
   );
 }
 
+// aria-disabled rather than disabled on these buttons, so they keep focus while loading
+function secondaryButtonClass(busy: boolean) {
+  return `rounded-full border border-ink px-4 py-2 font-bold text-ink ${busy ? "cursor-default opacity-60" : "cursor-pointer hover:bg-ink/8"}`;
+}
+
+function RerollError() {
+  return (
+    <p className="text-ink-muted">
+      Couldn&apos;t get another song - please try again
+    </p>
+  );
+}
+
+/** Fetches the song at a position in the seeded order, or undefined if the request was aborted. */
+function fetchTrack(
+  code: string,
+  seed: string,
+  position: number,
+  signal?: AbortSignal,
+): Promise<TrackState | undefined> {
+  return fetch(
+    `/api/regions/${code}/random-track?seed=${seed}&position=${position}`,
+    {
+      signal,
+    },
+  )
+    .then(async (response): Promise<TrackState> => {
+      if (response.status === 404) return { status: "empty" };
+      if (!response.ok) return { status: "error" };
+      const { total, ...track }: TrackResponse = await response.json();
+      return { status: "ready", track, position, total };
+    })
+    .catch((error): TrackState | undefined =>
+      error instanceof DOMException && error.name === "AbortError"
+        ? undefined
+        : { status: "error" },
+    );
+}
+
 export default function RegionModal({
   name,
   code,
@@ -58,7 +101,12 @@ export default function RegionModal({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const seed = useRef("");
   const [state, setState] = useState<TrackState>({ status: "loading" });
+  const [rerolling, setRerolling] = useState(false);
+  const [rerollFailed, setRerollFailed] = useState(false);
+  // Once the list has been restarted, the re-roll button takes focus back from the button that was replaced
+  const [restarted, setRestarted] = useState(false);
 
   useEffect(() => {
     // Not closed on cleanup: that would fire onClose and clear the selection under StrictMode
@@ -66,23 +114,41 @@ export default function RegionModal({
   }, []);
 
   useEffect(() => {
+    // A new order of the region's songs each time the modal opens
+    seed.current = crypto.randomUUID();
     const controller = new AbortController();
-    fetch(`/api/regions/${code}/random-track`, { signal: controller.signal })
-      .then(async (response): Promise<TrackState> => {
-        if (response.status === 404) return { status: "empty" };
-        if (!response.ok) return { status: "error" };
-        return { status: "ready", track: await response.json() };
-      })
-      .catch((error): TrackState | undefined =>
-        error instanceof DOMException && error.name === "AbortError"
-          ? undefined
-          : { status: "error" },
-      )
-      .then((next) => {
-        if (next) setState(next);
-      });
+    fetchTrack(code, seed.current, 0, controller.signal).then((next) => {
+      if (next) setState(next);
+    });
     return () => controller.abort();
   }, [code]);
+
+  // React's autoFocus skips links, so focus the Listen link by hand when it first appears
+  const focusOnMount = useCallback((link: HTMLAnchorElement | null) => {
+    link?.focus();
+  }, []);
+
+  async function showSong(position: number) {
+    setRerolling(true);
+    setRerollFailed(false);
+    const next = await fetchTrack(code, seed.current, position);
+    if (next?.status === "ready") setState(next);
+    else setRerollFailed(true);
+    setRerolling(false);
+  }
+
+  function reroll() {
+    if (rerolling || state.status !== "ready") return;
+    if (state.position + 1 >= state.total) setState({ status: "finished" });
+    else showSong(state.position + 1);
+  }
+
+  function startAgain() {
+    if (rerolling) return;
+    seed.current = crypto.randomUUID();
+    setRestarted(true);
+    showSong(0);
+  }
 
   return (
     <dialog
@@ -125,14 +191,45 @@ export default function RegionModal({
               <span className="text-base text-ink-muted">
                 {state.track.artists}
               </span>
-              <a
-                href={state.track.spotifyUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 w-fit rounded-full border border-ink px-4 py-2 font-bold text-ink hover:bg-ink/8"
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href={state.track.spotifyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  ref={restarted ? undefined : focusOnMount}
+                  className="w-fit rounded-full bg-spotify px-4 py-2 font-bold text-white hover:bg-spotify-hover"
+                >
+                  Listen on Spotify
+                  <SpotifyLogo />
+                </a>
+                <button
+                  type="button"
+                  aria-disabled={rerolling}
+                  autoFocus={restarted}
+                  onClick={reroll}
+                  className={secondaryButtonClass(rerolling)}
+                >
+                  {rerolling ? "Finding a song…" : "Find another song"}
+                </button>
+              </div>
+              {rerollFailed && <RerollError />}
+            </>
+          )}
+          {state.status === "finished" && (
+            <>
+              <p className="text-base">
+                You&apos;ve reached the end of the list for {name}
+              </p>
+              <button
+                type="button"
+                aria-disabled={rerolling}
+                autoFocus
+                onClick={startAgain}
+                className={`mt-4 ${secondaryButtonClass(rerolling)}`}
               >
-                Open in Spotify
-              </a>
+                {rerolling ? "Finding a song…" : "Shuffle list and start again"}
+              </button>
+              {rerollFailed && <RerollError />}
             </>
           )}
         </div>

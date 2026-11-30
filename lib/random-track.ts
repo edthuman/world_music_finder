@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import { tracks } from "@/db/schema";
 import { getDb } from "@/lib/db";
 
@@ -10,11 +10,33 @@ export type RandomTrack = {
   imageUrl: string | null;
 };
 
-/** A random song saved for the region, or null if it has none. */
+export type RandomTrackOptions = {
+  /** Fixes the order of the region's songs, so positions can be walked without repeats. */
+  seed?: string;
+  /** Which song of the seeded order to return, from 0. Ignored without a seed. */
+  position?: number;
+};
+
+/**
+ * A song saved for the region, plus how many songs the region has.
+ *
+ * With a seed, songs are put in an order fixed by the seed and the song at
+ * `position` (0 if omitted) is returned. Without one, the song is random.
+ * `track` is null if the region has no songs or the position is past the end.
+ */
 export async function getRandomTrack(
   regionCode: string,
-): Promise<RandomTrack | null> {
-  const [track] = await getDb()
+  { seed, position = 0 }: RandomTrackOptions = {},
+): Promise<{ track: RandomTrack | null; total: number }> {
+  const db = getDb();
+  const inRegion = eq(tracks.regionCode, regionCode);
+
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(tracks)
+    .where(inRegion);
+
+  const query = db
     .select({
       spotifyTrackId: tracks.spotifyTrackId,
       name: tracks.name,
@@ -22,15 +44,27 @@ export async function getRandomTrack(
       imageUrl: tracks.imageUrl,
     })
     .from(tracks)
-    .where(eq(tracks.regionCode, regionCode))
-    .orderBy(sql`random()`)
-    .limit(1);
-  if (!track) return null;
+    .where(inRegion);
+  const [row] =
+    seed === undefined
+      ? await query.orderBy(sql`random()`).limit(1)
+      : await query
+          .orderBy(
+            sql`md5(${seed}::text || ${tracks.spotifyTrackId})`,
+            tracks.id,
+          )
+          .limit(1)
+          .offset(position);
+
+  if (!row) return { track: null, total };
 
   return {
-    name: track.name,
-    artists: track.artists,
-    spotifyUrl: `https://open.spotify.com/track/${track.spotifyTrackId}`,
-    imageUrl: track.imageUrl,
+    track: {
+      name: row.name,
+      artists: row.artists,
+      spotifyUrl: `https://open.spotify.com/track/${row.spotifyTrackId}`,
+      imageUrl: row.imageUrl,
+    },
+    total,
   };
 }

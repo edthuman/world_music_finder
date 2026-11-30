@@ -4,9 +4,7 @@ import { defineConfig } from "vitest/config";
 if (existsSync(".env.test")) process.loadEnvFile(".env.test");
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 if (!testDatabaseUrl) {
-  throw new Error(
-    "Missing TEST_DATABASE_URL - set one in .env.test",
-  );
+  throw new Error("Missing TEST_DATABASE_URL - set one in .env.test");
 }
 
 export default defineConfig({
