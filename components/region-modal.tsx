@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import SpotifyLogo from "@/components/spotify-logo";
 import type { RandomTrack } from "@/lib/random-track";
 
@@ -123,6 +123,11 @@ export default function RegionModal({
     return () => controller.abort();
   }, [code]);
 
+  // React's autoFocus skips links, so focus the Listen link by hand when it first appears
+  const focusOnMount = useCallback((link: HTMLAnchorElement | null) => {
+    link?.focus();
+  }, []);
+
   async function showSong(position: number) {
     setRerolling(true);
     setRerollFailed(false);
@@ -191,6 +196,7 @@ export default function RegionModal({
                   href={state.track.spotifyUrl}
                   target="_blank"
                   rel="noreferrer"
+                  ref={restarted ? undefined : focusOnMount}
                   className="w-fit rounded-full bg-spotify px-4 py-2 font-bold text-white hover:bg-spotify-hover"
                 >
                   Listen on Spotify
