@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import HideOnSettings from "@/components/hide-on-settings";
 import SettingsIcon from "@/components/settings-icon";
 import SiteTitle from "@/components/site-title";
-import SpotifyName from "@/components/spotify-name";
+import SpotifyLogo from "@/components/spotify-logo";
 import { getAdmin } from "@/lib/admin";
 import { spotifyCookies } from "@/lib/spotify";
 
@@ -43,7 +43,8 @@ async function AuthButton() {
     </div>
   ) : (
     <a href="/api/auth/login" className={authButtonClass}>
-      Log in with <SpotifyName />
+      Log in with Spotify
+      <SpotifyLogo />
     </a>
   );
 }

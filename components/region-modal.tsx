@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import SpotifyName from "@/components/spotify-name";
+import SpotifyLogo from "@/components/spotify-logo";
 import type { RandomTrack } from "@/lib/random-track";
 
 type TrackState =
@@ -165,7 +165,7 @@ export default function RegionModal({
                   rel="noreferrer"
                   className="w-fit rounded-full bg-spotify px-4 py-2 font-bold text-white hover:bg-spotify-hover"
                 >
-                  Listen on <SpotifyName />
+                  Listen on Spotify<SpotifyLogo />
                 </a>
                 {state.position + 1 < state.total && (
                   // aria-disabled rather than disabled, so the button keeps focus while loading
