@@ -12,7 +12,7 @@ export default function ExplicitToggle() {
       type="button"
       title={include ? "Hide explicit songs" : "Show explicit songs"}
       onClick={() => setIncludeExplicit(!include)}
-      className={`flex cursor-pointer items-center gap-2 rounded-full px-[0.9rem] py-2 font-semibold hover:bg-ink/8 ${include ? "text-red-700" : "text-ink-muted"}`}
+      className={`flex cursor-pointer items-center gap-2 rounded-full px-[0.7rem] py-2 font-semibold hover:bg-ink/8 max-sm:size-[2.1rem] max-sm:justify-center max-sm:p-0 ${include ? "text-red-700" : "text-ink-muted"}`}
     >
       <EyeIcon slashed={!include} />
       <span className="grid text-center max-sm:sr-only">
