@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test } from "vitest";
 import { GET } from "@/app/api/regions/[code]/random-track/route";
+import { noSongsMessage } from "@/lib/messages";
 import { clearTracks, seedTracks } from "./helpers";
 
 function getRandomTrack(code: string, query = "") {
@@ -27,7 +28,7 @@ describe("GET /api/regions/[code]/random-track", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({
-      error: "No songs for this region yet",
+      error: noSongsMessage,
     });
   });
 
@@ -36,7 +37,7 @@ describe("GET /api/regions/[code]/random-track", () => {
 
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({
-      error: "No songs for this region yet",
+      error: noSongsMessage,
     });
   });
 
@@ -214,7 +215,7 @@ describe("GET /api/regions/[code]/random-track", () => {
 
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({
-        error: "No songs for this region yet",
+        error: noSongsMessage,
       });
     });
 

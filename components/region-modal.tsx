@@ -5,6 +5,7 @@ import Artwork from "@/components/artwork";
 import RerollError from "@/components/reroll-error";
 import SpotifyLogo from "@/components/spotify-logo";
 import { useIncludeExplicit } from "@/lib/include-explicit";
+import { noSongsMessage } from "@/lib/messages";
 import type { RandomTrack } from "@/lib/random-track";
 
 type TrackState =
@@ -139,7 +140,7 @@ export default function RegionModal({
             <p className="text-ink-muted">Finding a song…</p>
           )}
           {state.status === "empty" && (
-            <p className="text-ink-muted">No songs for this region yet</p>
+            <p className="text-ink-muted">{noSongsMessage}</p>
           )}
           {state.status === "error" && (
             <p className="text-ink-muted">

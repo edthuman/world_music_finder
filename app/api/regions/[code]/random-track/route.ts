@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { noSongsMessage } from "@/lib/messages";
 import { getRandomTrack } from "@/lib/random-track";
 import { regionCodes } from "@/lib/regions";
 
@@ -47,10 +48,7 @@ export async function GET(
     if (!track) {
       return NextResponse.json(
         {
-          error:
-            total === 0
-              ? "No songs for this region yet"
-              : "No more songs for this region",
+          error: total === 0 ? noSongsMessage : "No more songs for this region",
         },
         { status: 404 },
       );
