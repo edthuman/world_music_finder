@@ -28,9 +28,16 @@ describe("getRandomTrack", () => {
         artists: "FRA artist 1",
         spotifyUrl: "https://open.spotify.com/track/FRA-track-1",
         imageUrl: null,
+        explicit: false,
       },
       total: 1,
     });
+  });
+
+  test("says when a song is explicit", async () => {
+    await seedTracks("FRA", 1, 1);
+
+    expect((await getRandomTrack("FRA")).track?.explicit).toBe(true);
   });
 
   test("only returns songs saved for the requested region", async () => {

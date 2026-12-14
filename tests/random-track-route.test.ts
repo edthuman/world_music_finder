@@ -52,8 +52,17 @@ describe("GET /api/regions/[code]/random-track", () => {
       artists: "FRA artist 1",
       spotifyUrl: "https://open.spotify.com/track/FRA-track-1",
       imageUrl: null,
+      explicit: false,
       total: 1,
     });
+  });
+
+  test("says when a song is explicit", async () => {
+    await seedTracks("FRA", 1, 1);
+
+    const body = await (await getRandomTrack("FRA")).json();
+
+    expect(body.explicit).toBe(true);
   });
 
   test("walking positions with one seed returns every song once", async () => {

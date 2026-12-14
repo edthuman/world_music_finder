@@ -8,6 +8,7 @@ export type RandomTrack = {
   spotifyUrl: string;
   /** Largest album artwork on Spotify, or null if the album has no artwork. */
   imageUrl: string | null;
+  explicit: boolean;
 };
 
 export type RandomTrackOptions = {
@@ -48,6 +49,7 @@ export async function getRandomTrack(
       name: tracks.name,
       artists: tracks.artists,
       imageUrl: tracks.imageUrl,
+      explicit: tracks.explicit,
     })
     .from(tracks)
     .where(inRegion);
@@ -70,6 +72,7 @@ export async function getRandomTrack(
       artists: row.artists,
       spotifyUrl: `https://open.spotify.com/track/${row.spotifyTrackId}`,
       imageUrl: row.imageUrl,
+      explicit: row.explicit,
     },
     total,
   };
