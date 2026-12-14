@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import ArtworkPlaceholder from "@/components/artwork-placeholder";
+import Artwork from "@/components/artwork";
+import RerollError from "@/components/reroll-error";
 import SpotifyLogo from "@/components/spotify-logo";
 import { useIncludeExplicit } from "@/lib/include-explicit";
 import type { RandomTrack } from "@/lib/random-track";
@@ -15,41 +16,9 @@ type TrackState =
 
 type TrackResponse = RandomTrack & { total: number };
 
-/** Square album artwork that fades in once loaded, with a placeholder if it is missing or fails to load. */
-function Artwork({ url, alt }: { url: string | null; alt: string }) {
-  const [status, setStatus] = useState<"loading" | "loaded" | "failed">(
-    "loading",
-  );
-
-  return (
-    <div className="mb-2 grid size-56 place-items-center overflow-hidden rounded-[0.3rem] bg-ink/8">
-      {!url || status === "failed" ? (
-        <ArtworkPlaceholder />
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={url}
-          alt={alt}
-          className={`size-full object-cover transition-opacity duration-300 ${status === "loaded" ? "opacity-100" : "opacity-0"}`}
-          onLoad={() => setStatus("loaded")}
-          onError={() => setStatus("failed")}
-        />
-      )}
-    </div>
-  );
-}
-
 // aria-disabled rather than disabled on these buttons, so they keep focus while loading
 function secondaryButtonClass(busy: boolean) {
   return `rounded-full border border-ink px-4 py-2 font-bold text-ink ${busy ? "cursor-default opacity-60" : "cursor-pointer hover:bg-ink/8"}`;
-}
-
-function RerollError() {
-  return (
-    <p className="text-ink-muted">
-      Couldn&apos;t get another song - please try again
-    </p>
-  );
 }
 
 /** Fetches the song at a position in the seeded order, or undefined if the request was aborted. */
