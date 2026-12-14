@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import SpotifyLogo from "@/components/spotify-logo";
+import { useIncludeExplicit } from "@/lib/include-explicit";
 import type { RandomTrack } from "@/lib/random-track";
 
 type TrackState =
@@ -70,10 +71,12 @@ function fetchTrack(
   code: string,
   seed: string,
   position: number,
+  includeExplicit: boolean,
   signal?: AbortSignal,
 ): Promise<TrackState | undefined> {
+  const explicit = includeExplicit ? "" : "&explicit=false";
   return fetch(
-    `/api/regions/${code}/random-track?seed=${seed}&position=${position}`,
+    `/api/regions/${code}/random-track?seed=${seed}&position=${position}${explicit}`,
     {
       signal,
     },
@@ -102,6 +105,7 @@ export default function RegionModal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const seed = useRef("");
+  const includeExplicit = useIncludeExplicit();
   const [state, setState] = useState<TrackState>({ status: "loading" });
   const [rerolling, setRerolling] = useState(false);
   const [rerollFailed, setRerollFailed] = useState(false);
@@ -117,11 +121,13 @@ export default function RegionModal({
     // A new order of the region's songs each time the modal opens
     seed.current = crypto.randomUUID();
     const controller = new AbortController();
-    fetchTrack(code, seed.current, 0, controller.signal).then((next) => {
-      if (next) setState(next);
-    });
+    fetchTrack(code, seed.current, 0, includeExplicit, controller.signal).then(
+      (next) => {
+        if (next) setState(next);
+      },
+    );
     return () => controller.abort();
-  }, [code]);
+  }, [code, includeExplicit]);
 
   // React's autoFocus skips links, so focus the Listen link by hand when it first appears
   const focusOnMount = useCallback((link: HTMLAnchorElement | null) => {
@@ -131,7 +137,12 @@ export default function RegionModal({
   async function showSong(position: number) {
     setRerolling(true);
     setRerollFailed(false);
-    const next = await fetchTrack(code, seed.current, position);
+    const next = await fetchTrack(
+      code,
+      seed.current,
+      position,
+      includeExplicit,
+    );
     if (next?.status === "ready") setState(next);
     else setRerollFailed(true);
     setRerolling(false);
