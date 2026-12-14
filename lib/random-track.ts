@@ -1,4 +1,4 @@
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { tracks } from "@/db/schema";
 import { getDb } from "@/lib/db";
 
@@ -15,6 +15,8 @@ export type RandomTrackOptions = {
   seed?: string;
   /** Which song of the seeded order to return, from 0. Ignored without a seed. */
   position?: number;
+  /** Whether explicit songs should be returned and counted. Defaults to true. */
+  includeExplicit?: boolean;
 };
 
 /**
@@ -23,13 +25,17 @@ export type RandomTrackOptions = {
  * With a seed, songs are put in an order fixed by the seed and the song at
  * `position` (0 if omitted) is returned. Without one, the song is random.
  * `track` is null if the region has no songs or the position is past the end.
+ * With `includeExplicit: false`, explicit songs are left out of both the order
+ * and the total.
  */
 export async function getRandomTrack(
   regionCode: string,
-  { seed, position = 0 }: RandomTrackOptions = {},
+  { seed, position = 0, includeExplicit = true }: RandomTrackOptions = {},
 ): Promise<{ track: RandomTrack | null; total: number }> {
   const db = getDb();
-  const inRegion = eq(tracks.regionCode, regionCode);
+  const inRegion = includeExplicit
+    ? eq(tracks.regionCode, regionCode)
+    : and(eq(tracks.regionCode, regionCode), eq(tracks.explicit, false));
 
   const [{ total }] = await db
     .select({ total: count() })

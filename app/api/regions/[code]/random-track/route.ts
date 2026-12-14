@@ -17,6 +17,7 @@ export async function GET(
   const { searchParams } = request.nextUrl;
   const seed = searchParams.get("seed");
   const position = searchParams.get("position");
+  const explicit = searchParams.get("explicit")?.toLowerCase();
   if (seed !== null && !validSeed.test(seed)) {
     return NextResponse.json(
       { error: "Invalid seed provided" },
@@ -30,10 +31,18 @@ export async function GET(
     );
   }
 
+  if (explicit !== undefined && explicit !== "true" && explicit !== "false") {
+    return NextResponse.json(
+      { error: "Invalid explicit provided" },
+      { status: 400 },
+    );
+  }
+
   try {
     const { track, total } = await getRandomTrack(code, {
       seed: seed ?? undefined,
       position: position === null ? undefined : Number(position),
+      includeExplicit: explicit !== "false",
     });
     if (!track) {
       return NextResponse.json(

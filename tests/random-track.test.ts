@@ -119,4 +119,85 @@ describe("getRandomTrack", () => {
     }
     expect(seen.size).toBe(3);
   });
+
+  describe("explicit song filtering", () => {
+    test("includes explicit songs by default", async () => {
+      await seedTracks("FRA", 5, 2);
+
+      const names = new Set<string>();
+      for (let position = 0; position < 5; position++) {
+        const { track, total } = await getRandomTrack("FRA", {
+          seed: "seed-a",
+          position,
+        });
+        expect(total).toBe(5);
+        names.add(track!.name);
+      }
+      expect(names.size).toBe(5);
+    });
+
+    test("total counts only non-explicit songs when explicit songs are excluded", async () => {
+      await seedTracks("FRA", 5, 2);
+
+      expect(
+        (await getRandomTrack("FRA", { includeExplicit: false })).total,
+      ).toBe(3);
+      expect(
+        (
+          await getRandomTrack("FRA", {
+            seed: "seed-a",
+            includeExplicit: false,
+          })
+        ).total,
+      ).toBe(3);
+    });
+
+    test("a random song is never explicit when explicit songs are excluded", async () => {
+      await seedTracks("FRA", 5, 4);
+
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const { track } = await getRandomTrack("FRA", {
+          includeExplicit: false,
+        });
+        expect(track!.name).toBe("FRA song 5");
+      }
+    });
+
+    test("walking every position returns each non-explicit song once when explicit songs are excluded", async () => {
+      await seedTracks("FRA", 6, 3);
+
+      const names: string[] = [];
+      for (let position = 0; position < 3; position++) {
+        const { track } = await getRandomTrack("FRA", {
+          seed: "seed-a",
+          position,
+          includeExplicit: false,
+        });
+        names.push(track!.name);
+      }
+
+      expect(names.sort()).toEqual(["FRA song 4", "FRA song 5", "FRA song 6"]);
+    });
+
+    test("returns no song past the last non-explicit song, but still reports the total when explicit songs are excluded", async () => {
+      await seedTracks("FRA", 6, 3);
+
+      expect(
+        await getRandomTrack("FRA", {
+          seed: "seed-a",
+          position: 3,
+          includeExplicit: false,
+        }),
+      ).toEqual({ track: null, total: 3 });
+    });
+
+    test("returns no song and a total of 0 when every song for a region is explicit and explicit songs have been filtered out", async () => {
+      await seedTracks("FRA", 3, 3);
+
+      expect(await getRandomTrack("FRA", { includeExplicit: false })).toEqual({
+        track: null,
+        total: 0,
+      });
+    });
+  });
 });
