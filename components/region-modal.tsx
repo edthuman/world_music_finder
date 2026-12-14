@@ -167,7 +167,7 @@ export default function RegionModal({
         </h2>
         <div
           aria-live="polite"
-          className="grid justify-items-center gap-1 py-3 text-center text-sm/[1.4]"
+          className="grid justify-items-center gap-1 pt-5 pb-3 text-center text-sm/[1.4]"
         >
           {state.status === "loading" && (
             <p className="text-ink-muted">Finding a song…</p>
@@ -191,7 +191,13 @@ export default function RegionModal({
               <span className="text-base text-ink-muted">
                 {state.track.artists}
               </span>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              {/* Always takes up its line, hidden for clean songs, so the modal doesn't change height between songs */}
+              <span
+                className={`text-xs font-extrabold tracking-wide uppercase ${state.track.explicit ? "text-red-700" : "invisible"}`}
+              >
+                Explicit
+              </span>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
                 <a
                   href={state.track.spotifyUrl}
                   target="_blank"
