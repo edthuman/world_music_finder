@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Artwork from "@/components/artwork";
+import RerollError from "@/components/reroll-error";
 import SpotifyLogo from "@/components/spotify-logo";
+import { useIncludeExplicit } from "@/lib/include-explicit";
+import { noSongsMessage } from "@/lib/messages";
 import type { RandomTrack } from "@/lib/random-track";
 
 type TrackState =
@@ -13,56 +17,9 @@ type TrackState =
 
 type TrackResponse = RandomTrack & { total: number };
 
-/** Shown in place of album artwork the song doesn't have or that fails to load. */
-function ArtworkPlaceholder() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className="size-1/3 fill-none stroke-ink stroke-[1.5] opacity-35 [stroke-linecap:round] [stroke-linejoin:round]"
-    >
-      <path d="M9 18V5l12-2v13" />
-      <circle cx="6" cy="18" r="3" />
-      <circle cx="18" cy="16" r="3" />
-    </svg>
-  );
-}
-
-/** Square album artwork that fades in once loaded, with a placeholder if it is missing or fails to load. */
-function Artwork({ url, alt }: { url: string | null; alt: string }) {
-  const [status, setStatus] = useState<"loading" | "loaded" | "failed">(
-    "loading",
-  );
-
-  return (
-    <div className="mb-2 grid size-56 place-items-center overflow-hidden rounded-[0.3rem] bg-ink/8">
-      {!url || status === "failed" ? (
-        <ArtworkPlaceholder />
-      ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={url}
-          alt={alt}
-          className={`size-full object-cover transition-opacity duration-300 ${status === "loaded" ? "opacity-100" : "opacity-0"}`}
-          onLoad={() => setStatus("loaded")}
-          onError={() => setStatus("failed")}
-        />
-      )}
-    </div>
-  );
-}
-
 // aria-disabled rather than disabled on these buttons, so they keep focus while loading
 function secondaryButtonClass(busy: boolean) {
   return `rounded-full border border-ink px-4 py-2 font-bold text-ink ${busy ? "cursor-default opacity-60" : "cursor-pointer hover:bg-ink/8"}`;
-}
-
-function RerollError() {
-  return (
-    <p className="text-ink-muted">
-      Couldn&apos;t get another song - please try again
-    </p>
-  );
 }
 
 /** Fetches the song at a position in the seeded order, or undefined if the request was aborted. */
@@ -70,10 +27,12 @@ function fetchTrack(
   code: string,
   seed: string,
   position: number,
+  includeExplicit: boolean,
   signal?: AbortSignal,
 ): Promise<TrackState | undefined> {
+  const explicit = includeExplicit ? "" : "&explicit=false";
   return fetch(
-    `/api/regions/${code}/random-track?seed=${seed}&position=${position}`,
+    `/api/regions/${code}/random-track?seed=${seed}&position=${position}${explicit}`,
     {
       signal,
     },
@@ -102,6 +61,7 @@ export default function RegionModal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const seed = useRef("");
+  const includeExplicit = useIncludeExplicit();
   const [state, setState] = useState<TrackState>({ status: "loading" });
   const [rerolling, setRerolling] = useState(false);
   const [rerollFailed, setRerollFailed] = useState(false);
@@ -117,11 +77,13 @@ export default function RegionModal({
     // A new order of the region's songs each time the modal opens
     seed.current = crypto.randomUUID();
     const controller = new AbortController();
-    fetchTrack(code, seed.current, 0, controller.signal).then((next) => {
-      if (next) setState(next);
-    });
+    fetchTrack(code, seed.current, 0, includeExplicit, controller.signal).then(
+      (next) => {
+        if (next) setState(next);
+      },
+    );
     return () => controller.abort();
-  }, [code]);
+  }, [code, includeExplicit]);
 
   // React's autoFocus skips links, so focus the Listen link by hand when it first appears
   const focusOnMount = useCallback((link: HTMLAnchorElement | null) => {
@@ -131,7 +93,12 @@ export default function RegionModal({
   async function showSong(position: number) {
     setRerolling(true);
     setRerollFailed(false);
-    const next = await fetchTrack(code, seed.current, position);
+    const next = await fetchTrack(
+      code,
+      seed.current,
+      position,
+      includeExplicit,
+    );
     if (next?.status === "ready") setState(next);
     else setRerollFailed(true);
     setRerolling(false);
@@ -167,13 +134,13 @@ export default function RegionModal({
         </h2>
         <div
           aria-live="polite"
-          className="grid justify-items-center gap-1 py-3 text-center text-sm/[1.4]"
+          className="grid justify-items-center gap-1 pt-5 pb-3 text-center text-sm/[1.4]"
         >
           {state.status === "loading" && (
             <p className="text-ink-muted">Finding a song…</p>
           )}
           {state.status === "empty" && (
-            <p className="text-ink-muted">No songs for this region yet</p>
+            <p className="text-ink-muted">{noSongsMessage}</p>
           )}
           {state.status === "error" && (
             <p className="text-ink-muted">
@@ -191,7 +158,13 @@ export default function RegionModal({
               <span className="text-base text-ink-muted">
                 {state.track.artists}
               </span>
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              {/* Always takes up its line, hidden for clean songs, so the modal doesn't change height between songs */}
+              <span
+                className={`text-xs font-extrabold tracking-wide uppercase ${state.track.explicit ? "text-red-700" : "invisible"}`}
+              >
+                Explicit
+              </span>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
                 <a
                   href={state.track.spotifyUrl}
                   target="_blank"
